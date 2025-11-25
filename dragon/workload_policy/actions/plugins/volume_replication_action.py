@@ -94,7 +94,7 @@ class VolumeReplicationAction(action.Action):
                                                  metadata = resource_data["metadata"])
             LOG.debug("volume_replication failover: ret = %s" % (ret))
             return True
-        except Exception, e:
+        except Exception as e:
             LOG.error(e)
             return False
 

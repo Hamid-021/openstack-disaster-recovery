@@ -128,7 +128,7 @@ class InstanceSnapshotAction(action.Action):
             self._name = resource_data["instance_name"]
             return True
         # except ImageAlreadyPresentException:
-        except Exception, e:
+        except Exception as e:
             LOG.error(e)
             return False
 

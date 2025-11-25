@@ -323,8 +323,8 @@ class DependencyTaskGroup(object):
         Iterate over all subtasks that are currently running - i.e. they have
         been started but have not yet completed.
         """
-        running = lambda (k, r): k in self._graph and r.started()
-        return itertools.ifilter(running, self._runners.iteritems())
+        running = lambda kv: kv[0] in self._graph and kv[1].started()
+        return filter(running, self._runners.items())
 
 
 class PollingTaskGroup(object):
@@ -354,10 +354,10 @@ class PollingTaskGroup(object):
     @staticmethod
     def _kwargs(kwarg_lists):
         """Return a list containing the keyword args for each subtask."""
-        keygroups = (itertools.izip(itertools.repeat(name),
-                                    arglist)
-                     for name, arglist in kwarg_lists.iteritems())
-        return [dict(kwargs) for kwargs in itertools.izip(*keygroups)]
+        keygroups = (zip(itertools.repeat(name),
+                         arglist)
+                     for name, arglist in kwarg_lists.items())
+        return [dict(kwargs) for kwargs in zip(*keygroups)]
 
     @classmethod
     def from_task_with_args(cls, task, *arg_lists, **kwarg_lists):

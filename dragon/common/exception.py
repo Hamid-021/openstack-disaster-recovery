@@ -18,7 +18,7 @@
 """Dragon exception subclasses"""
 
 import functools
-import urlparse
+import urllib.parse as urlparse
 import sys
 
 from dragon.openstack.common import log as logging
@@ -85,7 +85,7 @@ def wrap_exception(notifier=None, publisher_id=None, event_type=None,
                                     payload)
 
                 # re-raise original exception since it may have been clobbered
-                raise exc_info[0], exc_info[1], exc_info[2]
+                raise exc_info[1].with_traceback(exc_info[2])
 
         return functools.wraps(f)(wrapped)
     return inner
@@ -111,17 +111,17 @@ class DragonException(Exception):
             # kwargs doesn't match a variable in the message
             # log the issue and the kwargs
             logger.exception(_('Exception in string format operation'))
-            for name, value in kwargs.iteritems():
+            for name, value in kwargs.items():
                 logger.error("%s: %s" % (name, value))
 
             if _FATAL_EXCEPTION_FORMAT_ERRORS:
-                raise exc_info[0], exc_info[1], exc_info[2]
+                raise exc_info[1].with_traceback(exc_info[2])
 
     def __str__(self):
         return str(self.message)
 
-    def __unicode__(self):
-        return unicode(self.message)
+    def __repr__(self):
+        return str(self.message)
 
 
 class MissingCredentialError(DragonException):

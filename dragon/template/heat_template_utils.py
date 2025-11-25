@@ -317,7 +317,7 @@ def instance_snapshot(context, instance):
                 'remote_private_net_id': remote_private_net_id,
                 'remote_private_net_subnet_id': remote_private_net_subnet_id,
                 'remote_public_net_id': remote_public_net_id}
-    except Exception, e:
+    except Exception as e:
             LOG.error("Failed getting master images %s" % (e))
             LOG.error(traceback.format_exc())
             LOG.error(sys.exc_info()[0])
@@ -429,7 +429,7 @@ def instance_snapshot_reverse_volume(context, instance):
                 'remote_private_net_id': remote_private_net_id,
                 'remote_private_net_subnet_id': remote_private_net_subnet_id,
                 'remote_public_net_id': remote_public_net_id}
-    except Exception, e:
+    except Exception as e:
             LOG.error("Failed getting master images %s" % (e))
             LOG.error(traceback.format_exc())
             LOG.error(sys.exc_info()[0])

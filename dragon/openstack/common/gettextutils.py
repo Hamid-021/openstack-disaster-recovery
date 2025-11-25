@@ -29,13 +29,10 @@ import gettext
 import logging
 import os
 import re
-try:
-    import UserString as _userString
-except ImportError:
-    import collections as _userString
+# Python 3.9+ only - no need for compatibility imports
+import collections as _userString
 
 from babel import localedata
-import six
 
 _localedir = os.environ.get('dragon'.upper() + '_LOCALEDIR')
 _t = gettext.translation('dragon', localedir=_localedir, fallback=True)
@@ -57,12 +54,12 @@ def enable_lazy():
 
 
 def _(msg):
+    """Translate a message (Python 3.9+ only)."""
     if USE_LAZY:
         return Message(msg, 'dragon')
     else:
-        if six.PY3:
-            return _t.gettext(msg)
-        return _t.ugettext(msg)
+        # Python 3+ uses gettext() directly
+        return _t.gettext(msg)
 
 
 def install(domain, lazy=False):
@@ -107,17 +104,13 @@ def install(domain, lazy=False):
             """
             return Message(msg, domain)
 
-        from six import moves
-        moves.builtins.__dict__['_'] = _lazy_gettext
+        import builtins
+        builtins.__dict__['_'] = _lazy_gettext
     else:
+        # Python 3+ uses gettext directly
         localedir = '%s_LOCALEDIR' % domain.upper()
-        if six.PY3:
-            gettext.install(domain,
-                            localedir=os.environ.get(localedir))
-        else:
-            gettext.install(domain,
-                            localedir=os.environ.get(localedir),
-                            unicode=True)
+        gettext.install(domain,
+                        localedir=os.environ.get(localedir))
 
 
 class Message(_userString.UserString, object):

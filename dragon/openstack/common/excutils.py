@@ -65,7 +65,7 @@ class save_and_reraise_exception(object):
                                                      self.tb))
             return False
         if self.reraise:
-            raise self.type_, self.value, self.tb
+            raise self.value.with_traceback(self.tb)
 
 
 def forever_retry_uncaught_exceptions(infunc):

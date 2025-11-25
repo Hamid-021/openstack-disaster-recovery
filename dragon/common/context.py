@@ -36,7 +36,7 @@ class RequestContext(context.RequestContext):
 
     def __init__(self, auth_token=None, username=None, password=None,
                  aws_creds=None, tenant=None,
-                 tenant_id=None, auth_url=None, roles=None, is_admin=False,
+                 tenant_id=None, project_id=None, auth_url=None, roles=None, is_admin=False,
                  read_only=False, show_deleted=False,
                  owner_is_tenant=True, overwrite=True,
                  trust_id=None, trustor_user_id=None,
@@ -58,7 +58,9 @@ class RequestContext(context.RequestContext):
         self.username = username
         self.password = password
         self.aws_creds = aws_creds
-        self.tenant_id = tenant_id
+        # Support both tenant_id (legacy) and project_id (OpenStack 2025.1)
+        self.tenant_id = tenant_id or project_id
+        self.project_id = project_id or tenant_id
         self.auth_url = auth_url
         self.roles = roles or []
         self.owner_is_tenant = owner_is_tenant
@@ -84,6 +86,7 @@ class RequestContext(context.RequestContext):
                 'aws_creds': self.aws_creds,
                 'tenant': self.tenant,
                 'tenant_id': self.tenant_id,
+                'project_id': self.project_id,
                 'trust_id': self.trust_id,
                 'trustor_user_id': self.trustor_user_id,
                 'auth_url': self.auth_url,
@@ -170,7 +173,9 @@ class ContextMiddleware(wsgi.Middleware):
 
             token = headers.get('X-Auth-Token')
             tenant = headers.get('X-Tenant-Name')
-            tenant_id = headers.get('X-Tenant-Id')
+            # Support both X-Tenant-Id (legacy) and X-Project-Id (OpenStack 2025.1)
+            tenant_id = headers.get('X-Tenant-Id') or headers.get('X-Project-Id')
+            project_id = headers.get('X-Project-Id') or headers.get('X-Tenant-Id')
             auth_url = headers.get('X-Auth-Url')
             roles = headers.get('X-Roles')
             if roles is not None:
@@ -181,6 +186,7 @@ class ContextMiddleware(wsgi.Middleware):
 
         req.context = self.make_context(auth_token=token,
                                         tenant=tenant, tenant_id=tenant_id,
+                                        project_id=project_id,
                                         aws_creds=aws_creds,
                                         username=username,
                                         password=password,

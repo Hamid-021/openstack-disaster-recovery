@@ -223,13 +223,13 @@ class EngineService(service.Service):
                     policies[policy_name] = {'id': policy_name,
                                              'name': policy_name,
                                              "timestamp": timestamp}
-                except Exception, e:
+                except Exception as e:
                     # keep going
                     LOG.warn(e)
             # convert dict to list
-            policies = policies.values()
+            policies = list(policies.values())
             return policies
-        except ClientException, c:
+        except ClientException as c:
             if c.http_status == 404:
                 # TOF: I wonder why they send an exception for a 404.
                 # Anyhow, we'll send back an empty list
@@ -257,7 +257,7 @@ class EngineService(service.Service):
                     policies.append({'id': container['name'],
                                      'name': policy_name,
                                      "timestamp": timestamp})
-                except Exception, e:
+                except Exception as e:
                     # keep going
                     LOG.warn(e)
         LOG.info("policies: %s" % policies)

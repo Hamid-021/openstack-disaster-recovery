@@ -20,7 +20,7 @@ Utility for fetching a resource (e.g. a template) from a URL.
 import requests
 from requests import exceptions
 import urllib2
-import urlparse
+import urllib.parse as urlparse
 
 from dragon.openstack.common import log as logging
 from dragon.openstack.common.gettextutils import _

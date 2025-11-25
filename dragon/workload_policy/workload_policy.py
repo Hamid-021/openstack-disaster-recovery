@@ -146,7 +146,7 @@ class WorkloadPolicy(object):
                     db_action.execution_data = protect_data
                     metadata["actions"].append(db_action)
                     LOG.debug("action metadata %s " % (metadata))
-                except Exception, e:
+                except Exception as e:
                     policy_status = False
                     exc = sys.exc_info()
                     LOG.error(traceback.format_exception(*exc))
@@ -154,7 +154,7 @@ class WorkloadPolicy(object):
                               "%s. Verify that the resource is a valid "
                               " resource"
                               % (db_action.resource.id, db_action.action.name))
-        except Exception, e:
+        except Exception as e:
             policy_status = False
             LOG.debug(e)
             LOG.error("Workload could not be protected")
@@ -162,7 +162,7 @@ class WorkloadPolicy(object):
             if self.consistent_protect:
                 try:
                     self.post_protect(cnxt, workload_action_excution)
-                except Exception, ex:
+                except Exception as ex:
                     LOG.debug(ex)
 
             LOG.debug("workload_policy protect, policy_status = %s" %(policy_status))
@@ -324,7 +324,7 @@ class WorkloadPolicy(object):
                 # Invoke failover for each resource-action
                 action_obj.generate_template(context, template_generator)
 
-        except Exception, e:
+        except Exception as e:
             policy_status = False
             LOG.debug(e)
             LOG.error("resource %s could not be recovered using action %s."

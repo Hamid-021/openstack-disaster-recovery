@@ -113,7 +113,7 @@ class InstanceImageAction(action.Action):
 
             return True
         # except ImageAlreadyPresentException:
-        except Exception, e:
+        except Exception as e:
             LOG.error(e)
             return False
 
