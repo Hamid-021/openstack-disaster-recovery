@@ -29,7 +29,7 @@ import traceback
 import eventlet
 import eventlet.backdoor
 import greenlet
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.openstack.common.gettextutils import _  # noqa
 from dragon.openstack.common import log as logging

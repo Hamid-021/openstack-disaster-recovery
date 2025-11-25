@@ -17,7 +17,7 @@ Limitations under the License.
 
 import functools
 
-from oslo.config import cfg
+from oslo_config import cfg
 from oslo import messaging
 
 from dragon.common import context

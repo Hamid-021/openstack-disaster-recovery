@@ -30,7 +30,7 @@ import socket
 import time
 import uuid
 
-from oslo.config import cfg
+from oslo_config import cfg
 # from oslo_log import log as logging
 from oslo.utils import importutils
 from oslo.utils import units

@@ -1,0 +1,80 @@
+# OpenStack Disaster Recovery - Requirements for OpenStack 2025.1 Compatibility
+# This file contains updated/modernized dependencies suitable for OpenStack 2025.1 and Python 3.9+
+
+# Core infrastructure
+pbr>=2.1.0
+eventlet>=0.33.0
+greenlet>=2.0.0
+httplib2>=0.22.0
+
+# Encryption and cryptography (replace deprecated pycrypto)
+cryptography>=41.0.0
+
+# Data/serialization
+iso8601>=1.1.0
+PyYAML>=6.0.0
+
+# Message queue/RPC
+kombu>=5.3.0
+oslo.messaging>=14.0.0
+
+# Configuration management (use oslo_config package with modern import path)
+oslo.config>=9.0.0
+
+# Database
+SQLAlchemy>=1.4.0,<2.1.0  # 2.0 compatibility mode for gradual migration
+# Alembic for modern database migrations (replaces sqlalchemy-migrate)
+alembic>=1.12.0
+
+# Networking
+netaddr>=0.9.0
+
+# Note: stdlib ipaddress is built-in (Python 3.3+), no need for ipaddr package
+
+# Web framework
+WebOb>=1.8.7
+PasteDeploy>=3.0.0
+Routes>=2.5.0
+lxml>=4.9.0
+
+# OpenStack clients (prefer modern versions with keystoneauth1 session support)
+# Modern clients use keystoneauth1 for session management
+keystoneauth1>=5.0.0
+keystonemiddleware>=10.0.0
+openstacksdk>=1.0.0
+
+# Python OpenStack clients (modern versions with session support)
+# For OpenStack 2025.1, use recent releases that support keystoneauth1 sessions
+python-keystoneclient>=5.0.0
+python-novaclient>=18.0.0
+python-cinderclient>=9.0.0
+python-heatclient>=4.0.0
+python-neutronclient>=10.0.0
+python-swiftclient>=4.0.0
+python-ceilometerclient>=4.0.0
+
+# Internationalization
+oslo.i18n>=6.0.0
+Babel>=2.12.0
+
+# Oslo utilities and rootwrap
+oslo.utils>=6.0.0
+oslo.rootwrap>=7.0.0
+
+# Database connectivity
+oslo.db>=14.0.0
+
+# Security/SSH
+paramiko>=3.0.0
+
+# Note on deprecated packages:
+# - pycrypto: REMOVED (use cryptography instead)
+# - sqlalchemy-migrate: REMOVED (use alembic instead)
+# - ipaddr: REMOVED (use stdlib ipaddress instead)
+# - six: REMOVED (Python 3-only environment assumed)
+# - argparse: REMOVED (built-in in Python 3)
+
+# Optional: for development/testing
+# pytest>=7.0.0
+# pytest-cov>=4.0.0
+# mock>=5.0.0

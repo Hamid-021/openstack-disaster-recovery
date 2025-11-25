@@ -18,7 +18,7 @@
 # Based on glance/api/policy.py
 """Policy Engine For Dragon"""
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.common import exception
 

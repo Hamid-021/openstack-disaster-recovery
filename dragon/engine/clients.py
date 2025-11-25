@@ -14,12 +14,13 @@
 
 # For more information please visit: https://wiki.openstack.org/wiki/TaskFlow
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.openstack.common import importutils
 from dragon.openstack.common import log as logging
 
 from dragon.common import dragon_keystoneclient as dkc
+from dragon.common import auth as dragon_auth
 from dragon.common import exception
 
 from novaclient import client as novaclient
@@ -148,14 +149,30 @@ class OpenStackClients(object):
         logger.info('heatclient connection created using token'
                     ' %s and url %s' % (con.username, endpoint))
 
-        kwargs = {
-            'token': self.auth_token,
-            'insecure': False,
-            'ca_file': None,
-            'username': con.username
-        }
-
-        self._heat = heatclient.Client(api_version, endpoint, **kwargs)
+        # Prefer session-based construction when keystoneauth1 is available
+        sess = dragon_auth.get_keystone_session(self.context)
+        try:
+            if sess is not None:
+                # heatclient accepts a session parameter in modern clients
+                self._heat = heatclient.Client(api_version, session=sess,
+                                               endpoint=endpoint)
+            else:
+                kwargs = {
+                    'token': self.auth_token,
+                    'insecure': False,
+                    'ca_file': None,
+                    'username': con.username
+                }
+                self._heat = heatclient.Client(api_version, endpoint, **kwargs)
+        except Exception:
+            # fallback to old behaviour if session-based client fails
+            kwargs = {
+                'token': self.auth_token,
+                'insecure': False,
+                'ca_file': None,
+                'username': con.username
+            }
+            self._heat = heatclient.Client(api_version, endpoint, **kwargs)
         self._heat.format_parameters = format_parameters
         return self._heat
 
@@ -164,6 +181,16 @@ class OpenStackClients(object):
             return self._glance
 
         con = self.context
+        # Prefer session-based client when possible
+        sess = dragon_auth.get_keystone_session(self.context)
+        if sess is not None:
+            try:
+                # use v2 or v2.1 depending on installed client
+                self._glance = glanceclient.Client('2', session=sess)
+                return self._glance
+            except Exception:
+                pass
+
         args = {
             'auth_version': '2.0',
             'tenant_name': con.tenant,
@@ -187,6 +214,17 @@ class OpenStackClients(object):
         if self.auth_token is None:
             logger.error("Nova connection failed, no auth_token!")
             return None
+
+        # Prefer building a session-backed novaclient when possible
+        sess = dragon_auth.get_keystone_session(self.context)
+        if sess is not None:
+            try:
+                client = novaclient.Client('2.1', session=sess, service_type=service_type)
+                self._nova[service_type] = client
+                return client
+            except Exception:
+                # fall back to legacy construction below
+                pass
 
         computeshell = novashell.OpenStackComputeShell()
         extensions = computeshell._discover_extensions("1.1")
@@ -220,14 +258,25 @@ class OpenStackClients(object):
             return None
 
         try:
-            self._remote_nova =\
-                novaclient.Client(1.1,
-                                  cfg.CONF['draas_username'],
-                                  cfg.CONF['draas_password'],
-                                  project_id=cfg.CONF['draas_tenant_name'],
-                                  auth_url=cfg.CONF['draas_keystone_url'])
+            # prefer session-backed client if possible
+            # build a temporary lightweight context object
+            tmp = type('tmp', (), {})()
+            tmp.auth_url = cfg.CONF['draas_keystone_url']
+            tmp.username = cfg.CONF['draas_username']
+            tmp.password = cfg.CONF['draas_password']
+            tmp.tenant = cfg.CONF['draas_tenant_name']
+            sess = dragon_auth.get_keystone_session(tmp)
+            if sess is not None:
+                self._remote_nova = novaclient.Client('2.1', session=sess)
+            else:
+                self._remote_nova =\
+                    novaclient.Client(1.1,
+                                      cfg.CONF['draas_username'],
+                                      cfg.CONF['draas_password'],
+                                      project_id=cfg.CONF['draas_tenant_name'],
+                                      auth_url=cfg.CONF['draas_keystone_url'])
 
-        except Exception, e:
+        except Exception as e:
             logger.error("Failed getting remote nova connection %s" % (e))
             return None
 
@@ -299,14 +348,27 @@ class OpenStackClients(object):
             logger.error("Neutron connection failed, no auth_token!")
             return None
 
-        args = {
-            'auth_url': con.auth_url,
-            'service_type': 'network',
-            'token': self.auth_token,
-            'endpoint_url': self.url_for(service_type='network')
-        }
-
-        self._neutron = neutronclient.Client(**args)
+        # prefer session-backed neutron client when possible
+        sess = dragon_auth.get_keystone_session(self.context)
+        try:
+            if sess is not None:
+                self._neutron = neutronclient.Client(session=sess)
+            else:
+                args = {
+                    'auth_url': con.auth_url,
+                    'service_type': 'network',
+                    'token': self.auth_token,
+                    'endpoint_url': self.url_for(service_type='network')
+                }
+                self._neutron = neutronclient.Client(**args)
+        except Exception:
+            args = {
+                'auth_url': con.auth_url,
+                'service_type': 'network',
+                'token': self.auth_token,
+                'endpoint_url': self.url_for(service_type='network')
+            }
+            self._neutron = neutronclient.Client(**args)
 
         return self._neutron
 
@@ -320,11 +382,27 @@ class OpenStackClients(object):
             logger.error("Neutron connection failed, no auth_token!")
             return None
 
-        self._remote_neutron =\
-            neutronclient.Client(username=cfg.CONF['backup_swift_user'],
-                                 password=cfg.CONF['backup_swift_key'],
-                                 tenant_name=cfg.CONF['backup_swift_tenant'],
-                                 auth_url=cfg.CONF['backup_swift_url'])
+        try:
+            tmp = type('tmp', (), {})()
+            tmp.auth_url = cfg.CONF['backup_swift_url']
+            tmp.username = cfg.CONF['backup_swift_user']
+            tmp.password = cfg.CONF['backup_swift_key']
+            tmp.tenant = cfg.CONF['backup_swift_tenant']
+            sess = dragon_auth.get_keystone_session(tmp)
+            if sess is not None:
+                self._remote_neutron = neutronclient.Client(session=sess)
+            else:
+                self._remote_neutron =\
+                    neutronclient.Client(username=cfg.CONF['backup_swift_user'],
+                                          password=cfg.CONF['backup_swift_key'],
+                                          tenant_name=cfg.CONF['backup_swift_tenant'],
+                                          auth_url=cfg.CONF['backup_swift_url'])
+        except Exception:
+            self._remote_neutron =\
+                neutronclient.Client(username=cfg.CONF['backup_swift_user'],
+                                      password=cfg.CONF['backup_swift_key'],
+                                      tenant_name=cfg.CONF['backup_swift_tenant'],
+                                      auth_url=cfg.CONF['backup_swift_url'])
 
         return self._remote_neutron
 
@@ -338,6 +416,19 @@ class OpenStackClients(object):
         if self.auth_token is None:
             logger.error("Cinder connection failed, no auth_token!")
             return None
+
+        # Prefer session-backed cinder client when possible
+        sess = dragon_auth.get_keystone_session(self.context)
+        try:
+            if sess is not None:
+                # modern cinder client typically speaks v3; try v3 then v2
+                try:
+                    self._cinder = cinderclient.Client('3', session=sess)
+                except Exception:
+                    self._cinder = cinderclient.Client('2', session=sess)
+                return self._cinder
+        except Exception:
+            pass
 
         args = {
             'auth_url': con.auth_url,

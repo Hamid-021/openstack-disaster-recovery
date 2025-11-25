@@ -21,7 +21,7 @@ from dragon.engine.clients import Clients
 from dragon.openstack.common import log as logging
 from dragon.workload_policy.actions import action
 from dragon.workload_policy.actions import action_execution as ae
-from oslo.config import cfg
+from oslo_config import cfg
 from eventlet import greenthread
 from dragon.template.heat_template import ReplicatedVolumeResource
 

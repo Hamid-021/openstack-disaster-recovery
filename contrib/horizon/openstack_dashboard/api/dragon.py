@@ -43,7 +43,7 @@ def dragonclient(request, password=None):
         'token': request.user.token.id,
         'insecure': insecure,
         'ca_file': cacert,
-        'project': request.user.tenant_id,
+        'project': request.user.project_id or getattr(request.user, 'tenant_id', None),
         'username': request.user.username,
         'password': password
         #'timeout': args.timeout,

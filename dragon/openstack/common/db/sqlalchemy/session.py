@@ -247,7 +247,7 @@ import re
 import time
 
 from eventlet import greenthread
-from oslo.config import cfg
+from oslo_config import cfg
 import six
 from sqlalchemy import exc as sqla_exc
 import sqlalchemy.interfaces

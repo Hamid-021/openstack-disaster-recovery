@@ -17,7 +17,7 @@
 
 from keystoneclient.v2_0 import client as keystone_client
 from keystoneclient import exceptions as keystone_exceptions
-from oslo.config import cfg
+from oslo_config import cfg
 from webob.exc import HTTPBadRequest
 from webob.exc import HTTPUnauthorized
 
@@ -41,8 +41,14 @@ class KeystonePasswordAuthProtocol(object):
                 auth_url = self.conf['auth_uri']
             else:
                 # Import auth_token to have keystone_authtoken settings setup.
-                importutils.import_module(
-                    'keystoneclient.middleware.auth_token')
+                # Use keystonemiddleware (modern package) instead of deprecated keystoneclient.middleware
+                try:
+                    importutils.import_module(
+                        'keystonemiddleware.auth_token')
+                except ImportError:
+                    # Fallback for older environments
+                    importutils.import_module(
+                        'keystoneclient.middleware.auth_token')
                 auth_url = cfg.CONF.keystone_authtoken['auth_uri']
         self.auth_url = auth_url
 

@@ -37,7 +37,7 @@ A bug for eventlet has been filed here:
 https://bitbucket.org/eventlet/eventlet/issue/137/
 """
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.openstack.common import importutils
 

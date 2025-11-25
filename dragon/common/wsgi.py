@@ -36,7 +36,7 @@ from eventlet.green import socket
 from eventlet.green import ssl
 import eventlet.wsgi
 from lxml import etree
-from oslo.config import cfg
+from oslo_config import cfg
 from paste import deploy
 import routes
 import routes.middleware

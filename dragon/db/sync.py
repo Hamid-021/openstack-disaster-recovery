@@ -20,7 +20,7 @@ import sys
 
 from dragon.openstack.common import gettextutils
 
-from oslo.config import cfg
+from oslo_config import cfg
 from dragon.openstack.common import log as logging
 from dragon.db import api
 from dragon.db import migration

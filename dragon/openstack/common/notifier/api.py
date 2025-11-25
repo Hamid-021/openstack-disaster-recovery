@@ -16,7 +16,7 @@
 import socket
 import uuid
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.openstack.common import context
 from dragon.openstack.common.gettextutils import _  # noqa

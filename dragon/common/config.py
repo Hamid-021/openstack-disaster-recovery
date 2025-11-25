@@ -22,7 +22,7 @@ import logging as sys_logging
 import os
 
 from eventlet.green import socket
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.common import wsgi
 
@@ -92,11 +92,18 @@ auth_password_opts = [
                        'multi_cloud is enabled. At least one endpoint needs '
                        'to be specified.'))]
 clients_opts = [
-    cfg.StrOpt('endpoint_type',
-               default='publicURL',
+    cfg.StrOpt('interface',
+               default='public',
+               deprecated_name='endpoint_type',
+               deprecated_opts=[
+                   cfg.DeprecatedOpt('endpoint_type',
+                                     group='clients')
+               ],
                help=_(
-                   'Type of endpoint in Identity service catalog to use '
-                   'for communication with the OpenStack service.')),
+                   'Interface type in Identity service catalog to use '
+                   'for communication with the OpenStack service. '
+                   'Valid values are public, internal, or admin. '
+                   'Deprecated: use interface instead of endpoint_type.')),
     cfg.StrOpt('ca_file',
                help=_('Optional CA cert file to use in SSL connections.')),
     cfg.StrOpt('cert_file',

@@ -17,7 +17,7 @@ import re
 import yaml
 import json
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.common import exception
 

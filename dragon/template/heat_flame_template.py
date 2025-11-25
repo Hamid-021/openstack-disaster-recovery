@@ -20,7 +20,7 @@ from dragon.openstack.common import importutils
 from dragon.template.heat_template import HeatTemplate
 from dragon.engine.clients import Clients
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 import flame
 import yaml
@@ -58,7 +58,12 @@ class HeatFlameTemplate(HeatTemplate):
         if is_unit_test is True:
             password = 'openstack1'
         else:
-            importutils.import_module('keystoneclient.middleware.auth_token')
+            # Use keystonemiddleware (modern package) instead of deprecated keystoneclient.middleware
+            try:
+                importutils.import_module('keystonemiddleware.auth_token')
+            except ImportError:
+                # Fallback for older environments
+                importutils.import_module('keystoneclient.middleware.auth_token')
             password = cfg.CONF.keystone_authtoken.admin_password
 
         self.credentials = {'user': self.context.username,

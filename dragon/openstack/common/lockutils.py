@@ -24,7 +24,7 @@ import time
 import weakref
 
 from eventlet import semaphore
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.openstack.common import fileutils
 from dragon.openstack.common.gettextutils import _  # noqa

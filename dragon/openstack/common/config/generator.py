@@ -27,7 +27,7 @@ import socket
 import sys
 import textwrap
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.openstack.common import gettextutils
 from dragon.openstack.common import importutils

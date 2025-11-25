@@ -1,0 +1,353 @@
+OpenStack 2025.1 Compatibility - Quick Reference Commands
+=========================================================
+
+INSTALL & VERIFY
+================
+
+# Install modern dependencies
+pip install -r requirements-2025.txt
+
+# Verify critical packages
+python -c "import keystoneauth1; print('✓ keystoneauth1')"
+python -c "import cryptography; print('✓ cryptography')"
+python -c "from oslo_config import cfg; print('✓ oslo_config')"
+python -c "import openstacksdk; print('✓ openstacksdk')"
+python -c "import alembic; print('✓ alembic')"
+
+# Check Python version (3.9+)
+python --version
+
+SYNTAX CHECK
+============
+
+# Verify modified Python files
+python -m py_compile dragon/common/crypt.py
+python -m py_compile dragon/common/auth.py
+python -m py_compile dragon/engine/clients.py
+python -m py_compile dragon/common/dragon_keystoneclient.py
+python -m py_compile tools/system_test_scripts/test_dr.py
+
+# Or use pylint/flake8 if available
+pylint dragon/common/crypt.py
+flake8 dragon/common/auth.py
+
+TESTING AGAINST OPENSTACK 2025.1
+================================
+
+# Set environment variables
+export OS_AUTH_URL="http://keystone:5000/v3"
+export OS_USERNAME="admin"
+export OS_PASSWORD="your-password"
+export OS_PROJECT_NAME="admin"
+export OS_PROJECT_DOMAIN_ID="default"
+export OS_USER_DOMAIN_ID="default"
+export OS_IDENTITY_API_VERSION=3
+
+# Test import and auth creation
+python << 'EOF'
+from dragon.common import auth as dragon_auth
+from oslo_config import cfg
+
+# Mock a context
+class MockContext:
+    auth_url = "http://keystone:5000/v3"
+    username = "admin"
+    password = "password"
+    tenant = "admin"
+    auth_token = None
+    user_domain_id = "default"
+    project_domain_id = "default"
+
+ctx = MockContext()
+sess = dragon_auth.get_keystone_session(ctx)
+if sess:
+    print("✓ Session creation successful")
+    print(f"  Token: {sess.get_token()[:20]}...")
+else:
+    print("✗ Session creation failed")
+EOF
+
+# Run system test
+cd tools/system_test_scripts
+python test_dr.py
+
+OPENSTACK CLI VERIFICATION
+==========================
+
+# List services and endpoints
+openstack service list
+openstack endpoint list
+
+# Check keystone token
+openstack token issue
+
+# Verify compute/volume/network endpoints exist
+openstack endpoint list | grep compute
+openstack endpoint list | grep volume
+openstack endpoint list | grep network
+
+DATABASE MIGRATION (FUTURE)
+===========================
+
+# Initialize Alembic (when ready to migrate from sqlalchemy-migrate)
+alembic init alembic
+
+# Generate migration
+alembic revision --autogenerate -m "Initial migration from sqlalchemy-migrate"
+
+# Apply migration
+alembic upgrade head
+
+# Check migration history
+alembic history --verbose
+
+DEPENDENCY ANALYSIS
+===================
+
+# View package dependency tree
+pip show keystoneauth1
+pip show keystoneclient
+pip show cryptography
+pip show oslo.config
+
+# Check for deprecated packages still installed
+pip freeze | grep -E "pycrypto|sqlalchemy-migrate|ipaddr"
+
+# Compare old vs new requirements
+diff requirements.txt requirements-2025.txt
+
+GIT/VERSION CONTROL
+===================
+
+# Stage all changes
+git add -A
+
+# Review changes
+git diff --cached
+
+# Commit changes
+git commit -m "OpenStack 2025.1 compatibility update:
+- Update oslo.config import paths
+- Add keystoneauth1 session support
+- Replace pycrypto with cryptography
+- Update to modern OpenStack client versions
+- Add requirements-2025.txt"
+
+# Create feature branch (recommended)
+git checkout -b feature/openstack-2025-compatibility
+# ... make changes ...
+git push origin feature/openstack-2025-compatibility
+
+DOCKER/CONTAINERIZATION
+=======================
+
+# Build Docker image with new requirements
+docker build -t openstack-dr:2025.1 .
+
+# Test container
+docker run -it \
+  -e OS_AUTH_URL="http://keystone:5000/v3" \
+  -e OS_USERNAME="admin" \
+  -e OS_PASSWORD="password" \
+  -e OS_PROJECT_NAME="admin" \
+  openstack-dr:2025.1 \
+  python tools/system_test_scripts/test_dr.py
+
+# Example Dockerfile
+cat > Dockerfile << 'DOCKERFILE'
+FROM python:3.11-slim
+
+RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements-2025.txt .
+RUN pip install --no-cache-dir -r requirements-2025.txt
+
+COPY . .
+RUN pip install -e .
+
+CMD ["python", "tools/system_test_scripts/test_dr.py"]
+DOCKERFILE
+
+TROUBLESHOOTING COMMANDS
+=======================
+
+# Check if old pycrypto is still imported anywhere
+grep -r "from Crypto" dragon/ --include="*.py"
+grep -r "import Crypto" dragon/ --include="*.py"
+
+# Check for old oslo.config imports
+grep -r "from oslo.config" dragon/ --include="*.py"
+grep -r "import oslo.config.cfg" dragon/ --include="*.py"
+
+# Verify all oslo_config imports are correct
+grep -r "from oslo_config import cfg" dragon/ --include="*.py"
+grep -r "import oslo_config.cfg" dragon/ --include="*.py"
+
+# Find any remaining keystoneclient.v2_0 usage (should be minimal)
+grep -r "keystoneclient.v2_0" dragon/ --include="*.py"
+
+# Test encryption/decryption
+python << 'EOF'
+from dragon.common.crypt import encrypt, decrypt
+
+# Test data
+test_data = b"test_auth_info_12345"
+
+# Test encrypt/decrypt
+encrypted = encrypt(test_data)
+print(f"Encrypted: {encrypted[:50]}...")
+
+decrypted = decrypt(encrypted)
+print(f"Decrypted: {decrypted}")
+
+if decrypted == test_data:
+    print("✓ Encryption/decryption working correctly")
+else:
+    print("✗ Encryption/decryption failed")
+EOF
+
+CI/CD INTEGRATION
+=================
+
+# Example GitHub Actions workflow
+cat > .github/workflows/test-2025.yml << 'YAML'
+name: OpenStack 2025.1 Compatibility Tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12"]
+    
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-version }}
+      
+      - name: Install dependencies
+        run: pip install -r requirements-2025.txt pytest pytest-cov
+      
+      - name: Run syntax checks
+        run: python -m py_compile dragon/common/crypt.py dragon/engine/clients.py
+      
+      - name: Run unit tests
+        run: pytest tests/ -v --cov=dragon
+      
+      - name: Verify imports
+        run: python -c "from oslo_config import cfg; from keystoneauth1 import session; print('✓ All imports OK')"
+YAML
+
+PERFORMANCE CHECK
+=================
+
+# Time session creation
+python << 'EOF'
+import time
+from dragon.common import auth
+
+class MockContext:
+    auth_url = "http://keystone:5000/v3"
+    username = "admin"
+    password = "password"
+    tenant = "admin"
+    auth_token = None
+    user_domain_id = "default"
+    project_domain_id = "default"
+
+start = time.time()
+sess = auth.get_keystone_session(MockContext())
+elapsed = time.time() - start
+print(f"Session creation time: {elapsed:.3f}s")
+
+if sess:
+    start = time.time()
+    token = sess.get_token()
+    elapsed = time.time() - start
+    print(f"Token retrieval time: {elapsed:.3f}s")
+EOF
+
+# Time encryption/decryption
+python << 'EOF'
+import time
+from dragon.common.crypt import encrypt, decrypt
+
+data = b"x" * 1000
+iterations = 1000
+
+start = time.time()
+for _ in range(iterations):
+    encrypted = encrypt(data)
+elapsed = time.time() - start
+print(f"Encryption ({iterations}x): {elapsed:.3f}s ({iterations/elapsed:.0f} ops/sec)")
+
+encrypted = encrypt(data)
+start = time.time()
+for _ in range(iterations):
+    decrypted = decrypt(encrypted)
+elapsed = time.time() - start
+print(f"Decryption ({iterations}x): {elapsed:.3f}s ({iterations/elapsed:.0f} ops/sec)")
+EOF
+
+DOCUMENTATION & RESOURCES
+=========================
+
+# View generated documentation
+cat MIGRATION_GUIDE_2025.txt
+cat OPENSTACK_2025_COMPATIBILITY_SUMMARY.txt
+
+# Check requirements files
+less requirements.txt
+less requirements-2025.txt
+
+# Review code changes
+git log --oneline
+git show HEAD
+git diff HEAD~1 HEAD -- dragon/common/crypt.py
+git diff HEAD~1 HEAD -- dragon/engine/clients.py
+
+# Generate API documentation (if Sphinx available)
+sphinx-build -b html doc/ doc/_build/
+
+FINAL CHECKLIST
+===============
+
+Before deployment to OpenStack 2025.1:
+
+□ Install requirements-2025.txt
+□ Run syntax checks on modified files
+□ Verify imports work (keystoneauth1, cryptography, oslo_config)
+□ Test against live OpenStack 2025.1 cloud
+□ Run DR workload protection test
+□ Run DR workload recovery test
+□ Verify encryption/decryption still works
+□ Check database connections
+□ Validate service endpoint discovery
+□ Run performance benchmarks
+□ Document any breaking changes
+□ Plan Phase 2: Database migration to Alembic
+□ Schedule security audit
+
+QUICK HELP
+==========
+
+# Print this file
+cat QUICK_REFERENCE.txt
+
+# Run all verification steps
+bash << 'BASH'
+echo "=== Syntax Check ===" && \
+python -m py_compile dragon/common/crypt.py && \
+echo "✓ crypt.py OK" && \
+python -m py_compile dragon/engine/clients.py && \
+echo "✓ clients.py OK" && \
+echo "=== Import Check ===" && \
+python -c "from oslo_config import cfg; print('✓ oslo_config')" && \
+python -c "import keystoneauth1; print('✓ keystoneauth1')" && \
+python -c "import cryptography; print('✓ cryptography')" && \
+echo "=== All Checks Passed ===" 
+BASH

@@ -18,10 +18,11 @@ from dragon.common import exception
 
 from keystoneclient.v2_0 import client as kc
 from keystoneclient.v3 import client as kc_v3
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.openstack.common import importutils
 from dragon.openstack.common import log as logging
+from dragon.common import auth as dragon_auth
 
 logger = logging.getLogger('dragon.common.keystoneclient')
 
@@ -72,6 +73,25 @@ class KeystoneClient(object):
         return self._client_v2
 
     def _v2_client_init(self):
+        # Prefer building a keystone client from a keystoneauth1 session
+        # when available and not using trusts (trust flow requires admin
+        # credentials and special handling).
+        sess = dragon_auth.get_keystone_session(self.context)
+        if sess is not None and self.context.trust_id is None:
+            try:
+                client_v2 = kc.Client(session=sess)
+                # Ensure client is authenticated/usable
+                try:
+                    client_v2.authenticate()
+                except Exception:
+                    # some session-backed clients do not require explicit
+                    # authenticate; ignore authentication failures here
+                    pass
+                return client_v2
+            except Exception:
+                # fall through to legacy construction
+                pass
+
         kwargs = {
             'auth_url': self.context.auth_url
         }
@@ -117,7 +137,12 @@ class KeystoneClient(object):
     @staticmethod
     def _service_admin_creds(api_version=2):
         # Import auth_token to have keystone_authtoken settings setup.
-        importutils.import_module('keystoneclient.middleware.auth_token')
+        # Use keystonemiddleware (modern package) instead of deprecated keystoneclient.middleware
+        try:
+            importutils.import_module('keystonemiddleware.auth_token')
+        except ImportError:
+            # Fallback for older environments
+            importutils.import_module('keystoneclient.middleware.auth_token')
 
         creds = {
             'username': cfg.CONF.keystone_authtoken.admin_user,
@@ -136,6 +161,22 @@ class KeystoneClient(object):
         return creds
 
     def _v3_client_init(self):
+        # Prefer keystoneauth1 session-backed client when available and
+        # not using trust (trust creation requires admin credentials).
+        sess = dragon_auth.get_keystone_session(self.context)
+        if sess is not None and self.context.trust_id is None:
+            try:
+                client = kc_v3.Client(session=sess)
+                try:
+                    client.authenticate()
+                except Exception:
+                    # session-backed client may not require authenticate()
+                    pass
+                return client
+            except Exception:
+                # fallback to legacy construction
+                pass
+
         kwargs = {}
         if self.context.auth_token is not None:
             kwargs['project_name'] = self.context.tenant
@@ -224,6 +265,34 @@ class KeystoneClient(object):
                          (len(cred), user_id))
 
     def url_for(self, **kwargs):
+        """
+        Get service URL from catalog.
+        
+        Supports both legacy endpoint_type (publicURL, internalURL, adminURL)
+        and modern interface (public, internal, admin) parameters.
+        
+        :param kwargs: Arguments to pass to catalog.url_for(), may include:
+                      - service_type: The service type to look up
+                      - interface: Modern parameter (public, internal, admin)
+                      - endpoint_type: Legacy parameter (publicURL, internalURL, adminURL)
+        :return: The service URL
+        """
+        # Handle backward compatibility: convert endpoint_type to interface
+        if 'endpoint_type' in kwargs and 'interface' not in kwargs:
+            endpoint_type = kwargs.pop('endpoint_type')
+            # Map old endpoint_type values to new interface values
+            endpoint_type_mapping = {
+                'publicURL': 'public',
+                'internalURL': 'internal',
+                'adminURL': 'admin',
+                # Also support already-converted values
+                'public': 'public',
+                'internal': 'internal',
+                'admin': 'admin'
+            }
+            interface = endpoint_type_mapping.get(endpoint_type, endpoint_type)
+            kwargs['interface'] = interface
+        
         return self.client_v2.service_catalog.url_for(**kwargs)
 
     @property

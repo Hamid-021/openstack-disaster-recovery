@@ -12,7 +12,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
-import oslo.config.cfg
+import oslo_config.cfg
 
 import dragon.openstack.common.importutils
 

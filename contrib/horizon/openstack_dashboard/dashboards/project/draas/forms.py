@@ -36,7 +36,8 @@ class AddPolicyForm(forms.SelfHandlingForm):
         try:
             name = request.POST['name']
             dr_client = api.dragon.dragonclient(request)
-            dr_client.dr.create_workload_policy(name, request.user.tenant_id)
+            project_id = request.user.project_id or getattr(request.user, 'tenant_id', None)
+            dr_client.dr.create_workload_policy(name, project_id)
             messages.success(request, "Policy added")
             return True
         except ValidationError, e:

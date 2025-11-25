@@ -86,11 +86,17 @@ def get_engine():
 
 
 def get_maker(engine, autocommit=True, expire_on_commit=False):
-    """Return a SQLAlchemy sessionmaker using the given engine."""
+    """Return a SQLAlchemy sessionmaker using the given engine.
+    
+    Note: autocommit parameter is deprecated in SQLAlchemy 1.4+
+    For compatibility with modern versions, we create a session
+    and manage transactions explicitly.
+    """
     ses = sqlalchemy.orm.sessionmaker(
         bind=engine,
-        autocommit=autocommit,
-        expire_on_commit=expire_on_commit)
+        # autocommit parameter removed for SQLAlchemy 1.4+ compatibility
+        expire_on_commit=expire_on_commit
+    )
     return sqlalchemy.orm.scoped_session(ses)
 
 

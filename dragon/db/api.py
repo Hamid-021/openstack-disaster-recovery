@@ -22,7 +22,7 @@ The underlying driver is loaded . SQLAlchemy is currently the only
 supported backend.
 '''
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.db import utils
 

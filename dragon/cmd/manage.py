@@ -20,7 +20,7 @@
 
 import sys
 
-from oslo.config import cfg
+from oslo_config import cfg
 
 from dragon.db import api as db_api
 from dragon.db import migration

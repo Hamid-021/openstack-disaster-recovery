@@ -22,7 +22,7 @@ Cinder's faultwrapper
 
 import traceback
 import webob
-from oslo.config import cfg
+from oslo_config import cfg
 
 cfg.CONF.import_opt('debug', 'dragon.openstack.common.log')
 

@@ -1,0 +1,93 @@
+# requirements-2025.lock
+# Pinned dependency set intended as a starting point for OpenStack 2025.1
+# Pins use the minimum acceptable versions listed in `requirements-2025.txt`.
+# Review and update these pins against your CI/build environment before use.
+
+pbr==2.1.0
+cryptography==41.0.0
+eventlet==0.33.0
+greenlet==2.0.0
+httplib2==0.22.0
+iso8601==1.1.0
+kombu==5.3.0
+lxml==4.9.0
+netaddr==0.9.0
+alembic==1.12.0
+
+python-novaclient==18.0.0
+python-cinderclient==9.0.0
+python-heatclient==4.0.0
+python-neutronclient==10.0.0
+python-swiftclient==4.0.0
+python-ceilometerclient==4.0.0
+
+glanceclient==2.18.0
+heatclient==4.0.0
+
+PyYAML==6.0.0
+paramiko==3.0.0
+Babel==2.12.0
+
+oslo.config==9.0.0
+oslo.db==14.0.0
+oslo.i18n==6.0.0
+oslo.messaging==14.0.0
+oslo.rootwrap==7.0.0
+oslo.utils==6.0.0
+
+openstacksdk==1.0.0
+keystoneauth1==5.0.0
+keystonemiddleware==10.0.0
+
+# SQLAlchemy: keep within 1.4.x series for compatibility
+SQLAlchemy==1.4.47
+
+# Optional/dev/test
+pytest==7.0.0
+pytest-cov==4.0.0
+mock==5.0.0
+# Pinned dependency set suggested for initial OpenStack 2025.1 compatibility testing
+# These pins are conservative: they mirror the minimums declared in
+# `requirements-2025.txt` as a reproducible starting point. Test and iterate
+# against your target OpenStack 2025.1 deployment and update versions as needed.
+
+pbr==2.1.0
+cryptography==41.0.0
+eventlet==0.33.0
+greenlet==2.0.0
+httplib2==0.22.0
+iso8601==1.1.0
+kombu==5.3.0
+lxml==4.9.0
+netaddr==0.9.0
+six==1.16.0
+alembic==1.12.0
+python-novaclient==18.0.0
+PasteDeploy==3.0.0
+Routes==2.5.0
+SQLAlchemy==1.4.0
+WebOb==1.8.7
+keystoneauth1==5.0.0
+keystonemiddleware==10.0.0
+python-swiftclient==4.0.0
+python-neutronclient==10.0.0
+python-ceilometerclient==4.0.0
+python-cinderclient==9.0.0
+python-heatclient==4.0.0
+PyYAML==6.0.0
+paramiko==3.0.0
+Babel==2.12.0
+
+oslo.config==9.0.0
+oslo.db==14.0.0
+oslo.i18n==6.0.0
+oslo.messaging==14.0.0
+oslo.rootwrap==7.0.0
+oslo.utils==6.0.0
+
+openstacksdk==1.0.0
+
+# Optional/dev/test dependencies (uncomment if needed)
+# pytest==7.0.0
+# pytest-cov==4.0.0
+# mock==5.0.0

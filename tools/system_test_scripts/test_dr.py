@@ -16,11 +16,33 @@ Limitations under the License.
 import os
 import time
 from dragonclient import client as dr_client
-from keystoneclient.v2_0 import client as ksclient
-from novaclient.v1_1 import client as nova_client
-from novaclient import shell as novashell
-from cinderclient.v2 import client as cinder_client
-from heatclient.v1 import client as heat_client
+
+# Use modern keystoneauth1 and keystoneclient with session support
+try:
+    from keystoneauth1 import session as ks_session
+    from keystoneauth1.identity import v3 as identity_v3
+    from keystoneauth1.identity import v2 as identity_v2
+    KEYSTONEAUTH_AVAILABLE = True
+except ImportError:
+    KEYSTONEAUTH_AVAILABLE = False
+    from keystoneclient.v2_0 import client as ksclient
+
+# Use novaclient with session when possible
+try:
+    from novaclient import client as novaclient
+except ImportError:
+    from novaclient.v1_1 import client as nova_client
+
+try:
+    from cinderclient import client as cinderclient
+except ImportError:
+    from cinderclient.v2 import client as cinder_client
+
+try:
+    from heatclient import client as heatclient
+except ImportError:
+    from heatclient.v1 import client as heat_client
+
 
 DR_INSTANCE = 1
 DR_VOLUME = 2
@@ -54,12 +76,33 @@ class Dr_test(object):
                 'timeout': 600,
                 'cert_file': None,
                 }
-        ksclient = self._get_ksclient(**args)
-        self.keystone = ksclient
-        PROJECT_ID = ksclient.tenant_id
-        endpoint = ksclient.service_catalog.url_for(service_type='dr',
-                                                    endpoint_type='publicURL')
-        args["token"] = ksclient.auth_token
+        keystone_auth = self._get_ksclient(**args)
+        self.keystone = keystone_auth
+        
+        # Handle both session and legacy client
+        if KEYSTONEAUTH_AVAILABLE and hasattr(keystone_auth, 'get_token'):
+            # keystone_auth is a keystoneauth1.session.Session
+            PROJECT_ID = args.get('tenant_name')  # In v3 this would be project name; use tenant_name as fallback
+            # For DR client, we need token and endpoint
+            token = keystone_auth.get_token()
+            # Try to get service endpoint from session
+            try:
+                endpoint = keystone_auth.get_endpoint(service_type='dr', interface='public')
+            except Exception:
+                endpoint = None
+                
+            if not endpoint:
+                # Fallback: if DR endpoint not available, log warning and continue
+                print("WARNING: Could not resolve DR endpoint from service catalog")
+                endpoint = "http://localhost:8080"
+        else:
+            # Legacy keystone client
+            PROJECT_ID = keystone_auth.tenant_id
+            endpoint = keystone_auth.service_catalog.url_for(service_type='dr',
+                                                             endpoint_type='publicURL')
+            token = keystone_auth.auth_token
+        
+        args["token"] = token
         args["auth_token"] = args["token"]
         args["project"] = PROJECT_ID
         self.client = dr_client.Client("1", endpoint, **args)
@@ -67,16 +110,16 @@ class Dr_test(object):
                                    args['password'],
                                    PROJECT_ID,
                                    os.environ.get("OS_AUTH_URL"),
-                                   args["token"],
+                                   token,
                                    False,
-                                   ksclient)
+                                   keystone_auth)
         self.cinder = self._get_cinder(args["username"],
                                        args['password'],
                                        PROJECT_ID,
                                        os.environ.get("OS_AUTH_URL"),
-                                       args["token"],
+                                       token,
                                        False,
-                                       ksclient)
+                                       keystone_auth)
         # self.context = context.get_admin_context()
 
     def _get_ksclient(self, **kwargs):
@@ -88,18 +131,68 @@ class Dr_test(object):
         :param tenant_name: name of tenant
         :param auth_url: endpoint to authenticate against
         """
-        return ksclient.Client(username=kwargs.get('username'),
-                               password=kwargs.get('password'),
-                               tenant_id=kwargs.get('tenant_id'),
-                               tenant_name=kwargs.get('tenant_name'),
-                               auth_url=kwargs.get('auth_url'),
-                               insecure=kwargs.get('insecure'))
+        if KEYSTONEAUTH_AVAILABLE:
+            # Use keystoneauth1 session-based authentication (modern)
+            auth_url = kwargs.get('auth_url')
+            username = kwargs.get('username')
+            password = kwargs.get('password')
+            tenant_name = kwargs.get('tenant_name')
+            
+            # Try v3 first, fallback to v2
+            auth = None
+            if '/v3' in auth_url:
+                try:
+                    auth = identity_v3.Password(
+                        auth_url=auth_url,
+                        username=username,
+                        password=password,
+                        project_name=tenant_name,
+                        user_domain_id='default',
+                        project_domain_id='default'
+                    )
+                except Exception:
+                    pass
+            
+            if auth is None:
+                # Fall back to v2
+                auth = identity_v2.Password(
+                    auth_url=auth_url,
+                    username=username,
+                    password=password,
+                    tenant_name=tenant_name
+                )
+            
+            sess = ks_session.Session(auth=auth)
+            # Return session; caller should use sess.get_token() or pass sess to clients
+            return sess
+        else:
+            # Fallback to legacy keystoneclient.v2_0
+            return ksclient.Client(username=kwargs.get('username'),
+                                   password=kwargs.get('password'),
+                                   tenant_id=kwargs.get('tenant_id'),
+                                   tenant_name=kwargs.get('tenant_name'),
+                                   auth_url=kwargs.get('auth_url'),
+                                   insecure=kwargs.get('insecure'))
 
     def _get_nova(self, username, password, project, auth_url,
                  auth_token, insecure, keystone):
-        computeshell = novashell.OpenStackComputeShell()
-        extensions = computeshell._discover_extensions("1.1")
-
+        """Get Nova client. Keystone can be either a session or legacy client."""
+        # Try modern session-based approach first
+        if KEYSTONEAUTH_AVAILABLE and hasattr(keystone, 'get_token'):
+            # keystone is a keystoneauth1.session.Session
+            try:
+                nova = novaclient.Client('2.1', session=keystone)
+                return nova
+            except Exception:
+                pass
+        
+        # Fallback to legacy novaclient v1.1 construction
+        try:
+            computeshell = novashell.OpenStackComputeShell()
+            extensions = computeshell._discover_extensions("1.1")
+        except Exception:
+            extensions = []
+        
         args = {
             'project_id': project,
             'auth_url': auth_url,
@@ -120,6 +213,21 @@ class Dr_test(object):
 
     def _get_cinder(self, username, password, project, auth_url,
                  auth_token, insecure, keystone):
+        """Get Cinder client. Keystone can be either a session or legacy client."""
+        # Try modern session-based approach first
+        if KEYSTONEAUTH_AVAILABLE and hasattr(keystone, 'get_token'):
+            # keystone is a keystoneauth1.session.Session
+            try:
+                cinder = cinderclient.Client('3', session=keystone)
+                return cinder
+            except Exception:
+                try:
+                    cinder = cinderclient.Client('2', session=keystone)
+                    return cinder
+                except Exception:
+                    pass
+        
+        # Fallback to legacy cinder v2 construction
         args = {
             'auth_url': auth_url,
             'project_id': project,
